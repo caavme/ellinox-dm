@@ -1,0 +1,13 @@
+# Core dependencies
+requests>=2.28.0
+flask>=2.2.0
+flask-socketio>=5.3.0
+flask-cors>=4.0.0
+
+# Optional dependencies for advanced features
+transformers>=4.21.0  # For Hugging Face models
+torch>=1.12.0        # PyTorch for local models
+numpy>=1.21.0        # Numerical operations
+
+# Development dependencies
+python-dotenv>=0.19.0  # Environment variables

@@ -1,0 +1,29 @@
+{
+  "ai": {
+    "engine": "ollama",
+    "model_name": "gemma3",
+    "temperature": 0.8,
+    "max_tokens": 512,
+    "api_key": "",
+    "base_url": "http://localhost:11434"
+  },
+  "storage": {
+    "type": "json",
+    "data_dir": "data",
+    "backup_enabled": true,
+    "max_backups": 10
+  },
+  "game": {
+    "auto_save": true,
+    "save_interval": 300,
+    "dice_animation": true,
+    "verbose_combat": true,
+    "context_length": 2000
+  },
+  "interface": {
+    "web_debug": false,
+    "cli_colors": true,
+    "session_logging": true,
+    "theme": "dark"
+  }
+}
