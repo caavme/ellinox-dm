@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ellinox DM - {{ campaign_name if campaign_name else 'AI Dungeon Master' }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') if url_for else '/static/css/style.css' }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    <style>
+        /* Inline CSS for basic Flask template */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        .game-area {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .sidebar {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .game-log {
+            height: 400px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        #action-input {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #28a745 0%, #20a83a 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+            button:hover {
+                background: linear-gradient(135deg, #218838 0%, #1e7e34 100%);
+                transform: translateY(-1px);
+            }
+
+        .status-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .character-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border-left: 3px solid #4CAF50;
+        }
+
+        .dice-roller {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+        }
+
+        #dice-input {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+
+        .dice-result {
+            background: rgba(255, 215, 0, 0.2);
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border-left: 4px solid gold;
+            font-weight: bold;
+        }
+
+        .dm-response {
+            background: rgba(139, 69, 19, 0.3);
+            border-left: 4px solid #8B4513;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 3px;
+        }
+
+        .player-action {
+            background: rgba(70, 130, 180, 0.3);
+            border-left: 4px solid #4682B4;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 3px;
+            text-align: right;
+        }
+
+        .system-message {
+            background: rgba(128, 128, 128, 0.3);
+            color: #ccc;
+            padding: 8px;
+            margin: 8px 0;
+            border-radius: 3px;
+            text-align: center;
+            font-style: italic;
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .quick-action-btn {
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+            .quick-action-btn:hover {
+                background: rgba(255, 255, 255, 0.2);
+            }
+
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 8px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .connected {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .disconnected {
+            background: #f44336;
+            color: white;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="connection-status disconnected" id="connection-status">
+        🔴 Disconnected
+    </div>
+
+    <div class="header">
+        <h1>🎲 Ellinox DM</h1>
+        <h2>{{ campaign_name if campaign_name else 'AI-Powered Dungeon Master' }}</h2>
+        <p><em>Basic Flask Template - Use React frontend for full experience</em></p>
+    </div>
+
+    <div class="container">
+        <div class="game-area">
+            <h3>🎭 Adventure Log</h3>
+            <div class="game-log" id="game-log">
+                <div class="dm-response">
+                    <strong>🎭 DM:</strong> Welcome to your D&D adventure! This is the basic web interface. For the full multiplayer experience with real-time features, use the React frontend at http://localhost:3000
+                </div>
+                <div class="system-message">
+                    Type your actions below and press Enter or click Send
+                </div>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="action-input" placeholder="Describe your action..." maxlength="500">
+                <button onclick="sendAction()">Send</button>
+            </div>
+
+            <div class="quick-actions">
+                <button class="quick-action-btn" onclick="quickAction('I look around carefully')">👁️ Look</button>
+                <button class="quick-action-btn" onclick="quickAction('I search for anything useful')">🔍 Search</button>
+                <button class="quick-action-btn" onclick="quickAction('I listen for sounds')">👂 Listen</button>
+                <button class="quick-action-btn" onclick="quickAction('I check for traps')">⚠️ Check Traps</button>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="status-section" id="game-status">
+                <h3>📍 Game Status</h3>
+                <p><strong>Campaign:</strong> <span id="campaign-name">Loading...</span></p>
+                <p><strong>Location:</strong> <span id="location-name">Loading...</span></p>
+                <p><strong>Combat:</strong> <span id="combat-status">🕊️ Peaceful</span></p>
+            </div>
+
+            <div class="status-section">
+                <h3>🎲 Dice Roller</h3>
+                <div class="dice-roller">
+                    <input type="text" id="dice-input" placeholder="1d20+3" value="1d20">
+                    <button onclick="rollDice()">Roll</button>
+                </div>
+                <div id="dice-results"></div>
+            </div>
+
+            <div class="status-section">
+                <h3>ℹ️ Information</h3>
+                <p><strong>React Frontend:</strong></p>
+                <p><a href="http://localhost:3000" style="color: #4CAF50;">http://localhost:3000</a></p>
+                <p><strong>API Documentation:</strong></p>
+                <p><a href="/api/health" style="color: #4CAF50;">/api/health</a></p>
+                <p><strong>WebSocket:</strong></p>
+                <p><span id="socket-status">Not connected</span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>// Basic JavaScript for Flask template functionality
+        let socket;
+        const gameLog = document.getElementById('game-log');
+        const actionInput = document.getElementById('action-input');
+        const diceInput = document.getElementById('dice-input');
+        const connectionStatus = document.getElementById('connection-status');
+
+        // Initialize socket connection
+        function initSocket() {
+            try {
+                socket = io();
+
+                socket.on('connect', function() {
+                    connectionStatus.textContent = '🟢 Connected';
+                    connectionStatus.className = 'connection-status connected';
+                    document.getElementById('socket-status').textContent = 'Connected';
+                    addSystemMessage('Connected to server');
+                });
+
+                socket.on('disconnect', function() {
+                    connectionStatus.textContent = '🔴 Disconnected';
+                    connectionStatus.className = 'connection-status disconnected';
+                    document.getElementById('socket-status').textContent = 'Disconnected';
+                    addSystemMessage('Disconnected from server');
+                });
+
+                socket.on('dm_response', function(data) {
+                    if (data.response) {
+                        addToLog(data.response, 'dm');
+                    }
+                });
+
+            } catch (error) {
+                console.error('Socket connection failed:', error);
+            }
+        }
+
+        // Load initial status
+        function loadStatus() {
+            fetch('/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('campaign-name').textContent = data.campaign || 'Unknown';
+                    document.getElementById('location-name').textContent = data.location?.name || 'Unknown';
+                    document.getElementById('combat-status').textContent = data.in_combat ? '⚔️ Active' : '🕊️ Peaceful';
+                })
+                .catch(err => {
+                    console.error('Failed to load status:', err);
+                });
+        }
+
+        function sendAction() {
+            const action = actionInput.value.trim();
+            if (!action) return;
+
+            addToLog(action, 'player');
+            actionInput.value = '';
+
+            // Send via API
+            fetch('/api/action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: action })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.response) {
+                    addToLog(data.response, 'dm');
+                }
+                if (data.error) {
+                    addToLog('Error: ' + data.error, 'system');
+                }
+            })
+            .catch(err => {
+                addToLog('Connection error: ' + err.message, 'system');
+            });
+        }
+
+        function quickAction(action) {
+            actionInput.value = action;
+            sendAction();
+        }
+
+        function rollDice() {
+            const dice = diceInput.value.trim() || '1d20';
+
+            fetch('/api/roll', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ dice: dice })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showDiceResult('Error: ' + data.error, 'error');
+                } else {
+                    let result = `🎲 ${data.dice}: `;
+                    if (data.rolls.length > 0) {
+                        result += `[${data.rolls.join(', ')}]`;
+                        if (data.modifier !== 0) {
+                            result += ` ${data.modifier >= 0 ? '+' : ''}${data.modifier}`;
+                        }
+                    }
+                    result += ` = ${data.total}`;
+
+                    if (data.critical) result += ' 🎯 CRITICAL!';
+                    if (data.fumble) result += ' 💥 FUMBLE!';
+
+                    showDiceResult(result, data.critical ? 'critical' : data.fumble ? 'fumble' : 'normal');
+                }
+            })
+            .catch(err => {
+                showDiceResult('Error: ' + err.message, 'error');
+            });
+        }
+
+        function showDiceResult(text, type) {
+            const resultsDiv = document.getElementById('dice-results');
+            const div = document.createElement('div');
+            div.className = 'dice-result';
+            div.textContent = text;
+
+            if (type === 'critical') {
+                div.style.borderLeftColor = '#FFD700';
+                div.style.background = 'rgba(255, 215, 0, 0.3)';
+            } else if (type === 'fumble') {
+                div.style.borderLeftColor = '#FF4444';
+                div.style.background = 'rgba(255, 68, 68, 0.3)';
+            }
+
+            resultsDiv.appendChild(div);
+
+            // Keep only last 3 results
+            while (resultsDiv.children.length > 3) {
+                resultsDiv.removeChild(resultsDiv.firstChild);
+            }
+        }
+
+        function addToLog(message, type) {
+            const div = document.createElement('div');
+            const timestamp = new Date().toLocaleTimeString();
+
+            if (type === 'player') {
+                div.className = 'player-action';
+                div.innerHTML = `<strong>👤 You [${timestamp}]:</strong> ${message}`;
+            } else if (type === 'dm') {
+                div.className = 'dm-response';
+                div.innerHTML = `<strong>🎭 DM [${timestamp}]:</strong> ${message}`;
+            } else if (type === 'system') {
+                div.className = 'system-message';
+                div.innerHTML = `[${timestamp}] ${message}`;
+            } else {
+                div.innerHTML = `[${timestamp}] ${message}`;
+            }
+
+            gameLog.appendChild(div);
+            gameLog.scrollTop = gameLog.scrollHeight;
+
+            // Keep log manageable
+            while (gameLog.children.length > 50) {
+                gameLog.removeChild(gameLog.firstChild);
+            }
+        }
+
+        function addSystemMessage(message) {
+            addToLog(message, 'system');
+        }
+
+        // Event listeners
+        actionInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendAction();
+            }
+        });
+
+        diceInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                rollDice();
+            }
+        });
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            initSocket();
+            loadStatus();
+            actionInput.focus();
+
+            // Refresh status periodically
+            setInterval(loadStatus, 30000);
+        });</script>
+</body>
+</html>
